@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -40,9 +39,8 @@ func main() {
 	flag.Usage = usage
 	flag.Parse()
 
-	ctx := context.Background()
 	client := koi.NewHTTPClient("", 30*time.Second)
-	token, err := client.CheckLogin(ctx)
+	token, err := client.CheckLogin()
 	if err != nil {
 		fmt.Printf("Login failed: %v\n", err)
 		return
@@ -54,7 +52,7 @@ func main() {
 
 	// Delete all data if --delete flag is provided
 	if args.deleteFlag {
-		err := client.DeleteAllData(ctx)
+		err := client.DeleteAllData()
 		if err != nil {
 			fmt.Printf("Failed to delete all data: %v\n", err)
 			return
@@ -63,19 +61,18 @@ func main() {
 		return
 	}
 
-	args.collection, err = GetOrCreateCollection(ctx, client, args.collectionName)
+	args.collection, err = GetOrCreateCollection(client, args.collectionName)
 	if err != nil {
 		fmt.Printf("Failed getting/making collection %s\n", args.collectionName)
 		return
 	}
 
-	KoiItems, err := client.ListItems(ctx)
+	KoiItems, err := client.ListItems()
 	if err != nil {
 		fmt.Printf("Error listing items in collection %s: %v\n", args.collectionName, err)
 		return
 	}
 	args.KoiItems = KoiItems
-	//for _, koiItem := range KoiItems
 
 	//PrintItems(AllItems)
 	return
@@ -101,7 +98,7 @@ func main() {
 			}
 			iri := args.collection.IRI()
 			item.Collection = &iri
-			err := addItemToKoi(ctx, client, item)
+			err := addItemToKoi(client, item)
 			if err != nil {
 				fmt.Printf("Error processing item %s: %v\n", item.Name, err)
 				break
@@ -113,13 +110,13 @@ func main() {
 
 }
 
-func addItemToKoi(ctx context.Context, client koi.Client, item *Item) error {
+func addItemToKoi(client koi.Client, item *Item) error {
 
 	fmt.Printf("Adding item to koi: EbayID=%s, Name=%s\n", item.EbayID, item.Name)
-	createdItem, err := item.Create(ctx, client)
+	createdItem, err := item.Create(client)
 	if err != nil {
 		fmt.Printf("Failed to create item %s: %v\n", item.Name, err)
-		client.PrintError(ctx) // Print error details
+		client.PrintError() // Print error details
 		return err
 	}
 	item.Item = *createdItem // Update the local item with the created item
@@ -127,68 +124,68 @@ func addItemToKoi(ctx context.Context, client koi.Client, item *Item) error {
 	// Optionally, update fields of your local item from createdItem if needed
 	if item.URL != "" {
 		// If item has a URL, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeLink, "URL", item.URL)
+		_, err = item.AddDatum(client, koi.DatumTypeLink, "URL", item.URL)
 		if err != nil {
 			fmt.Printf("Failed to add URL datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	if item.EbayID != "" {
 		// If item has an eBay ID, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeText, "eBay ID", item.EbayID)
+		_, err = item.AddDatum(client, koi.DatumTypeText, "eBay ID", item.EbayID)
 		if err != nil {
 			fmt.Printf("Failed to add eBay ID datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	if item.PriceOriginal != "" {
 		// If item has an original price, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeText, "Original Price", item.PriceOriginal)
+		_, err = item.AddDatum(client, koi.DatumTypeText, "Original Price", item.PriceOriginal)
 		if err != nil {
 			fmt.Printf("Failed to add original price datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	if item.SellerName != "" {
 		// If item has a seller name, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeText, "Seller Name", item.SellerName)
+		_, err = item.AddDatum(client, koi.DatumTypeText, "Seller Name", item.SellerName)
 		if err != nil {
 			fmt.Printf("Failed to add seller name datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	if item.SellerURL != "" {
 		// If item has a seller URL, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeText, "Seller URL", item.SellerURL)
+		_, err = item.AddDatum(client, koi.DatumTypeText, "Seller URL", item.SellerURL)
 		if err != nil {
 			fmt.Printf("Failed to add seller URL datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	if item.DescriptionText != "" {
 		// If item has a description text, add it as a datum
-		_, err = item.AddDatum(ctx, client, koi.DatumTypeTextarea, "Description Text", item.DescriptionText)
+		_, err = item.AddDatum(client, koi.DatumTypeTextarea, "Description Text", item.DescriptionText)
 		if err != nil {
 			fmt.Printf("Failed to add description text datum for item %s: %v\n", item.Name, err)
-			client.PrintError(ctx) // Print error details
+			client.PrintError() // Print error details
 			return err
 		}
 	}
 	for k, v := range item.Features {
 		if k != "" && v != "" {
 			if len(v) > 50 {
-				_, err = item.AddDatum(ctx, client, koi.DatumTypeTextarea, k, v)
+				_, err = item.AddDatum(client, koi.DatumTypeTextarea, k, v)
 			} else {
-				_, err = item.AddDatum(ctx, client, koi.DatumTypeText, k, v)
+				_, err = item.AddDatum(client, koi.DatumTypeText, k, v)
 			}
 			if err != nil {
 				fmt.Printf("Failed to add feature datum for item %s feature %s: %v\n", item.EbayID, k, err)
-				client.PrintError(ctx) // Print error details
+				client.PrintError() // Print error details
 				return err
 			}
 		}
@@ -197,55 +194,55 @@ func addItemToKoi(ctx context.Context, client koi.Client, item *Item) error {
 	for idx, pic := range item.PictureData {
 		// If item has picture data, add each as a datum
 		if pic.Filename != "" {
-			_, err = item.AddDatum(ctx, client, koi.DatumTypeImage, fmt.Sprintf("Picture %d", idx+1), args.itemsDir+"/../"+pic.Filename)
+			_, err = item.AddDatum(client, koi.DatumTypeImage, fmt.Sprintf("Picture %d", idx+1), args.itemsDir+"/../"+pic.Filename)
 
 			if err != nil {
 				fmt.Printf("Failed to add picture datum for item %s: %v\n", item.EbayID, err)
-				client.PrintError(ctx) // Print error details
+				client.PrintError() // Print error details
 				return err
 			}
 		}
 	}
-	_, err = item.UploadImageByFile(ctx, client, args.itemsDir+"/../"+item.PictureData[item.PhotoIndex].Filename, item.ID)
+	_, err = item.UploadImageByFile(client, args.itemsDir+"/../"+item.PictureData[item.PhotoIndex].Filename, item.ID)
 	if err != nil {
 		fmt.Printf("Failed to upload image for item %s: %v\n", item.EbayID, err)
-		client.PrintError(ctx)
+		client.PrintError()
 		return err
 	}
 	fmt.Printf("Successfully processed item %s with ID %s\n", item.EbayID, item.ID)
 	return nil
 }
 
-func (item *Item) AddDatum(ctx context.Context, client koi.Client, datumType string, Label string, Value string) (*koi.Datum, error) {
+func (item *Item) AddDatum(client koi.Client, datumType string, Label string, Value string) (*koi.Datum, error) {
 	iri := item.IRI()
 	var d koi.Datum = koi.Datum{
 		Item:      &iri,
 		DatumType: datumType,
 		Label:     Label,
 	}
-	datum, err := d.Create(ctx, client)
+	datum, err := d.Create(client)
 	if err != nil {
 		fmt.Printf("Failed to create datum for item %s: %v\n", item.Name, err)
-		client.PrintError(ctx) // Print error details
+		client.PrintError() // Print error details
 		return nil, err
 	}
 
 	switch datumType {
 	case koi.DatumTypeVideo:
-		datum, err = datum.UploadVideoByFile(ctx, client, "", datum.ID)
+		datum, err = datum.UploadVideoByFile(client, "", datum.ID)
 	case koi.DatumTypeFile:
-		datum, err = datum.UploadFileByFile(ctx, client, Value, datum.ID)
+		datum, err = datum.UploadFileByFile(client, Value, datum.ID)
 	case koi.DatumTypeImage:
-		datum, err = datum.UploadImageByFile(ctx, client, Value, datum.ID)
+		datum, err = datum.UploadImageByFile(client, Value, datum.ID)
 	case koi.DatumTypeSign:
-		datum, err = datum.UploadFileByFile(ctx, client, Value, datum.ID)
+		datum, err = datum.UploadFileByFile(client, Value, datum.ID)
 	default:
 		datum.Value = &Value
-		datum, err = datum.Update(ctx, client)
+		datum, err = datum.Update(client)
 	}
 	if err != nil {
 		fmt.Printf("Failed to upload datum for item %s: %v\n", item.Name, err)
-		client.PrintError(ctx) // Print error details
+		client.PrintError() // Print error details
 		return nil, err
 	}
 	fmt.Printf("Successfully added datum to item %s: Type: %s, ID: %s, Label: %s\n", item.EbayID, datumType, datum.ID, datum.Label)
@@ -340,9 +337,9 @@ func usage() {
 }
 
 // PrintItemsSummary lists all items using ListItems, calls Summary on each, and pretty-prints the results.
-func PrintItemsSummary(ctx context.Context, client koi.Client) error {
+func PrintItemsSummary(client koi.Client) error {
 	// Call ListItems to retrieve all items
-	items, err := client.ListItems(ctx)
+	items, err := client.ListItems()
 	if err != nil {
 		return fmt.Errorf("failed to list items: %w", err)
 	}
@@ -362,9 +359,9 @@ func PrintItemsSummary(ctx context.Context, client koi.Client) error {
 	return nil
 }
 
-func GetOrCreateCollection(ctx context.Context, client koi.Client, collectionName string) (*koi.Collection, error) {
+func GetOrCreateCollection(client koi.Client, collectionName string) (*koi.Collection, error) {
 	// List all collections
-	collections, err := client.ListCollections(ctx)
+	collections, err := client.ListCollections()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list collections: %w", err)
 	}
@@ -386,7 +383,7 @@ func GetOrCreateCollection(ctx context.Context, client koi.Client, collectionNam
 		Title:      title,
 		Visibility: koi.VisibilityPublic, // Default visibility
 	}
-	created, err := client.CreateCollection(ctx, newCollection)
+	created, err := client.CreateCollection(newCollection)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create collection %q: %w", title, err)
 	}
